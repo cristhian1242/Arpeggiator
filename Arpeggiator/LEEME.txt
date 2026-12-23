@@ -3,9 +3,10 @@ ARPEGGIATOR (VST3 para FL Studio)
 1. Sube el contenido de esta carpeta a un repositorio de GitHub.
    - Los archivos .h, .cpp y CMakeLists.txt pueden ir en la raiz o dentro de una carpeta: el flujo los encuentra solo.
    - El flujo de compilacion va en .github/workflows/build.yml. Si no puedes subir carpetas ocultas,
-     crea ese archivo a mano en GitHub y pega dentro el contenido de build.yml (esta en esta misma carpeta).
+     en GitHub entra en Actions > "set up a workflow yourself", pega el contenido de build.yml y confirma (Commit).
 2. Entra en la pestana Actions: la compilacion arranca sola (tarda unos minutos).
 3. Al terminar, descarga "Arpeggiator" (seccion Artifacts) y descomprime.
 4. Copia la carpeta "Arpeggiator.vst3" a C:\Program Files\Common Files\VST3
 5. En FL Studio: cargalo en un canal, y en los ajustes del wrapper (pestana MIDI) pon un puerto de salida.
    En el instrumento que debe sonar, pon ese mismo puerto como entrada.
+6. Para exportar lo que genera: haz clic en el tercer icono (arriba a la derecha), manten presionado y arrastralo al Piano roll.

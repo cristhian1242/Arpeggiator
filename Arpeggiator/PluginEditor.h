@@ -58,6 +58,19 @@ private:
     ArpProcessor& proc;
 };
 
+class ExportButton : public juce::Component
+{
+public:
+    explicit ExportButton (ArpProcessor& p) : proc (p) { setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
+    void mouseDown (const juce::MouseEvent&) override { started = false; }
+    void mouseUp (const juce::MouseEvent&) override { started = false; }
+    void mouseDrag (const juce::MouseEvent&) override;
+
+private:
+    ArpProcessor& proc;
+    bool started = false;
+};
+
 class Panel : public juce::Component, private juce::Timer
 {
 public:
@@ -71,6 +84,7 @@ private:
     ArpProcessor& proc;
     ArpLnF lnf;
     PatternView pv;
+    ExportButton bExport;
     juce::ComboBox cStyle, cGroove, cRetrig, cRoot, cScale;
     juce::TextButton bPower, bHold, bMs, bNote, bVelOn, bVelRet;
     NumSlider sOff, sRep, sDec, sTgt;

@@ -17,8 +17,10 @@ AudioProcessorValueTreeState::ParameterLayout ArpProcessor::createLayout()
     B ("hold", "Hold", false);
     I ("offset", "Offset", -8, 8, 0);
     B ("sync", "Sync", true);
-    I ("rate", "Rate", 0, 10, 3);
-    I ("rateMs", "Rate (ms)", 10, 1000, 125);
+    I ("rate", "Rate", 0, 13, 6);
+    NormalisableRange<float> rr (10.0f, 1000.0f, 0.1f);
+    rr.setSkewForCentre (100.0f);   // 10 ms .. 100 ms en la mitad izquierda, 100 ms .. 1.00 s en la derecha
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "rateMs", 1 }, "Rate (ms)", rr, 125.0f));
     I ("gate", "Gate", 1, 200, 100);
     C ("retrig", "Retrigger", StringArray { "Off", "Note", "Beat" }, 0);
     I ("retInt", "Interval", 0, 10, 7);
@@ -103,7 +105,12 @@ void ArpProcessor::handleNoteOn (const MidiMessage& m, double evBeat)
     if (hold && physDown > 1 && it != held.end()) held.erase (it);
     else if (it == held.end()) held.push_back ({ m.getNoteNumber(), (int) m.getVelocity(), m.getChannel() });
     if (held.empty()) return;
-    if (! running) { resetPattern (evBeat, true); lastBlkValid = false; nextStepBeat = evBeat; running = true; }
+    if (! running)
+    {
+        { const SpinLock::ScopedLockType sl (recLock); rec.clear(); }
+        recStart = evBeat; recActive = true;
+        resetPattern (evBeat, true); lastBlkValid = false; nextStepBeat = evBeat; running = true;
+    }
     else if ((int) pRetrig->load() == 1) { resetPattern (evBeat, false); nextStepBeat = evBeat; }
 }
 
@@ -119,7 +126,7 @@ void ArpProcessor::generateStep (double t, double bpm, double bps, int nSamples,
 {
     if (held.empty()) { running = false; return; }
     const bool sync = pSync->load() > 0.5f;
-    const double dB = sync ? ArpData::rates()[jlimit (0, 10, (int) pRate->load())] : (pRateMs->load() / 1000.0) * bpm / 60.0;
+    const double dB = sync ? ArpData::rates()[jlimit (0, 13, (int) pRate->load())] : (pRateMs->load() / 1000.0) * bpm / 60.0;
 
     if ((int) pRetrig->load() == 2)
     {
@@ -188,6 +195,11 @@ void ArpProcessor::generateStep (double t, double bpm, double bps, int nSamples,
         }
         out.addEvent (MidiMessage::noteOn (h->ch, m2, (uint8) v), sp);
         sounding.push_back ({ m2, h->ch, tOn + len });
+        if (recActive && tOn - recStart < 128.0)
+        {
+            const SpinLock::ScopedLockType sl (recLock);
+            if (rec.size() < 4096) rec.push_back ({ tOn - recStart, len, m2, v, h->ch });
+        }
     }
     nextStepBeat = t + dB;
     ++stepN;
@@ -220,6 +232,7 @@ void ArpProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
                 if (auto q = pi->getPpqPosition()) { beatClock = *q; hostPlaying = true; }
         }
     if (bpm < 20.0) bpm = 120.0;
+    lastBpm.store (bpm);
 
     const double bps = bpm / 60.0 / sr, blockEnd = beatClock + n * bps;
     if (running && (nextStepBeat > beatClock + 32.0 || nextStepBeat < beatClock - 8.0)) { nextStepBeat = beatClock; lastBlkValid = false; }
@@ -255,6 +268,31 @@ void ArpProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     if (! hostPlaying) beatClock = blockEnd;
     heldCount = (int) held.size();
     midi.swapWith (out);
+}
+
+bool ArpProcessor::exportMidi (const File& dest)
+{
+    std::vector<RecNote> copy;
+    { const SpinLock::ScopedLockType sl (recLock); copy = rec; }
+    if (copy.empty()) return false;
+    const int tpq = 960;
+    MidiMessageSequence seq;
+    seq.addEvent (MidiMessage::tempoMetaEvent ((int) (60000000.0 / jmax (20.0, lastBpm.load()))), 0.0);
+    for (auto& n : copy)
+    {
+        const double t0 = std::round (n.start * tpq);
+        const double t1 = jmax (t0 + 1.0, std::round ((n.start + n.len) * tpq));
+        seq.addEvent (MidiMessage::noteOn (n.ch, n.note, (uint8) n.vel), t0);
+        seq.addEvent (MidiMessage::noteOff (n.ch, n.note), t1);
+    }
+    seq.updateMatchedPairs();
+    MidiFile mf;
+    mf.setTicksPerQuarterNote (tpq);
+    mf.addTrack (seq);
+    dest.deleteFile();
+    FileOutputStream os (dest);
+    if (! os.openedOk()) return false;
+    return mf.writeTo (os);
 }
 
 AudioProcessorEditor* ArpProcessor::createEditor() { return new ArpEditor (*this); }

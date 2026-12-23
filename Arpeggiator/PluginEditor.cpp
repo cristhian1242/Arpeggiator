@@ -272,8 +272,19 @@ void PatternView::mouseDown (const MouseEvent& e)
     else if (e.position.getDistanceFrom (Point<float> (258.f, cy)) < 15.f) { if (onNav) onNav (1); }
 }
 
+// ---------------------------------------------------------------- ExportButton
+void ExportButton::mouseDrag (const MouseEvent& e)
+{
+    if (started || e.getDistanceFromDragStart() < 6) return;
+    started = true;
+    auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("Arpeggiator").getChildFile ("Arpeggiator.mid");
+    f.getParentDirectory().createDirectory();
+    if (proc.exportMidi (f))
+        DragAndDropContainer::performExternalDragDropOfFiles (StringArray (f.getFullPathName()), false, this);
+}
+
 // ---------------------------------------------------------------- Panel
-Panel::Panel (ArpProcessor& p) : proc (p), pv (p)
+Panel::Panel (ArpProcessor& p) : proc (p), pv (p), bExport (p)
 {
     setLookAndFeel (&lnf);
     setSize (728, 376);
@@ -356,8 +367,8 @@ Panel::Panel (ArpProcessor& p) : proc (p), pv (p)
 
     auto add = [this] (std::unique_ptr<Knob>& k, int cx, int topY, Rectangle<int> unused) { (void) unused; addAndMakeVisible (*k); k->setTopLeftPosition (cx - k->getWidth() / 2, topY); };
     auto sgn = [] (int v) { return String (v > 0 ? "+" : "") + String (v); };
-    kRate = std::make_unique<Knob> (prm ("rate"), "Rate", [] (double v) { return String (ArpData::rateNames()[jlimit (0, 10, (int) v)]); }, false, 76, 104, 12, 60, 110);
-    kRateMs = std::make_unique<Knob> (prm ("rateMs"), "Rate", [] (double v) { return v >= 1000.0 ? String ("1.00 s") : (v < 100.0 ? String (v, 1) : String ((int) v)) + " ms"; }, false, 76, 104, 12, 60, 110);
+    kRate = std::make_unique<Knob> (prm ("rate"), "Rate", [] (double v) { return String (ArpData::rateNames()[jlimit (0, 13, (int) v)]); }, false, 76, 104, 12, 60, 110);
+    kRateMs = std::make_unique<Knob> (prm ("rateMs"), "Rate", [] (double v) { return v >= 999.5 ? String ("1.00 s") : (v < 100.0 ? String (v, 1) + " ms" : String (roundToInt (v)) + " ms"); }, false, 76, 104, 12, 60, 110);
     kDist = std::make_unique<Knob> (prm ("dist"), "Distance", [this, sgn] (double v) { return sgn ((int) v) + (proc.pScale->load() < 0.5f ? " st" : " deg"); }, true, 78, 110, 12, 60, 110);
     kSteps = std::make_unique<Knob> (prm ("steps"), "Steps", [] (double v) { return String ((int) v); }, false, 52, 76, 12, 49, 82);
     kGate = std::make_unique<Knob> (prm ("gate"), "Gate", [] (double v) { return String ((int) v) + " %"; }, false, 52, 76, 12, 49, 82);
@@ -367,6 +378,8 @@ Panel::Panel (ArpProcessor& p) : proc (p), pv (p)
     kRateMs->setVisible (false);
 
     pv.setBounds (18, 88, 284, 130);
+    bExport.setBounds (702, 5, 24, 24);
+    addAndMakeVisible (bExport);
     pv.onNav = [this] (int dir)
     {
         const int n = ArpData::styleNames().size();
@@ -473,7 +486,7 @@ ArpEditor::ArpEditor (ArpProcessor& p) : AudioProcessorEditor (&p), panel (p)
     addAndMakeVisible (panel);
     setResizeLimits (364, 188, 1456, 752);
     getConstrainer()->setFixedAspectRatio (728.0 / 376.0);
-    setResizable (true, true);
+    setResizable (true, false);
     setSize (546, 282);
 }
 

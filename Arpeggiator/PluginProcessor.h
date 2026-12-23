@@ -6,8 +6,8 @@
 
 namespace ArpData
 {
-inline const double* rates() { static const double r[11] = { .03125, .0625, .125, .25, .5, .75, 1, 1.5, 2, 3, 4 }; return r; }
-inline const char* const* rateNames() { static const char* const n[11] = { "1/128", "1/64", "1/32", "1/16", "1/8", "3/16", "1/4", "3/8", "1/2", "3/4", "1/1" }; return n; }
+inline const double* rates() { static const double r[14] = { 4.0 / 128, 4.0 / 96, 4.0 / 64, 4.0 / 48, 4.0 / 32, 4.0 / 24, 4.0 / 16, 4.0 / 12, 4.0 / 8, 4.0 / 6, 4.0 / 4, 4.0 / 3, 4.0 / 2, 4.0 }; return r; }
+inline const char* const* rateNames() { static const char* const n[14] = { "1/128", "1/96", "1/64", "1/48", "1/32", "1/24", "1/16", "1/12", "1/8", "1/6", "1/4", "1/3", "1/2", "1/1" }; return n; }
 inline const double* retIntervals() { static const double r[11] = { .25, .5, .75, 1, 1.5, 2, 3, 4, 8, 12, 16 }; return r; }
 inline const char* const* retNames() { static const char* const n[11] = { "1/16", "1/8", "3/16", "1/4", "3/8", "1/2", "3/4", "1", "2", "3", "4" }; return n; }
 inline double grooveGrid (int g) { static const double v[4] = { 0, .5, .25, .125 }; return v[juce::jlimit (0, 3, g)]; }
@@ -102,6 +102,7 @@ public:
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
+    bool exportMidi (const juce::File& dest);   // escribe el MIDI generado en un .mid
 
     juce::AudioProcessorValueTreeState apvts;
     std::atomic<float> *pPower, *pStyle, *pGroove, *pHold, *pOffset, *pSync, *pRate, *pRateMs, *pGate, *pRetrig, *pRetInt,
@@ -112,6 +113,12 @@ public:
 private:
     struct HeldNote { int note, vel, ch; };
     struct Sounding { int note, ch; double offBeat; };
+    struct RecNote { double start, len; int note, vel, ch; };
+    juce::SpinLock recLock;
+    std::vector<RecNote> rec;
+    double recStart = 0.0;
+    bool recActive = false;
+    std::atomic<double> lastBpm { 120.0 };
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void handleNoteOn (const juce::MidiMessage&, double evBeat);
