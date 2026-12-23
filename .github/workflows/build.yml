@@ -1,1 +1,26 @@
 
+name: Build Arpeggiator VST3
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Localizar el proyecto (funciona en la raiz o dentro de una carpeta)
+        id: loc
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem -Recurse -Filter CMakeLists.txt | Sort-Object { $_.FullName.Length } | Select-Object -First 1
+          "src=$($f.DirectoryName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Proyecto en: $($f.DirectoryName)"
+      - name: Configurar
+        run: cmake -S "${{ steps.loc.outputs.src }}" -B build -G "Visual Studio 17 2022" -A x64
+      - name: Compilar
+        run: cmake --build build --config Release --target Arpeggiator_VST3 --parallel
+      - name: Guardar el VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arpeggiator
+          path: build/Arpeggiator_artefacts/Release/VST3
