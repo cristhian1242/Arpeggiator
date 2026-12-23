@@ -1,4 +1,3 @@
-
 name: Build Arpeggiator VST3
 on:
   push:
