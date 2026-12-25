@@ -241,7 +241,7 @@ void PatternView::paint (Graphics& g)
     }
     else
     {
-        const auto P = ArpData::pattern (st, 4);
+        const auto P = ArpData::displayPattern (st);
         const int cnt = (int) P.size();
         const float sp = 96.f / (float) cnt, x0 = 142.f - (cnt - 1) * sp * 0.5f;
         g.setColour (cy);

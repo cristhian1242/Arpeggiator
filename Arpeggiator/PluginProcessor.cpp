@@ -164,8 +164,8 @@ void ArpProcessor::generateStep (double t, double bpm, double bps, int nSamples,
     if (ix == -1) for (auto& h : notes) play.push_back (&h);
     else play.push_back (&notes[(size_t) ix]);
 
-    const int steps = jmax (1, (int) pSteps->load());
-    const int d = (int) pDist->load() * (cycle % steps);
+    const int steps = jmax (0, (int) pSteps->load());   // Steps = veces que se transpone sobre el original
+    const int d = (int) pDist->load() * (cycle % (steps + 1));
 
     double delay = 0.0;
     const double gr = sync ? ArpData::grooveGrid ((int) pGroove->load()) : 0.0;  // Groove solo con Rate en Sync

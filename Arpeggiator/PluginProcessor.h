@@ -50,10 +50,20 @@ inline std::vector<int> pattern (int st, int n)
     for (int i = 0; i < (n + 1) / 2; ++i) { cv.push_back (i); if (n - 1 - i != i) cv.push_back (n - 1 - i); }
     auto cat = [] (std::vector<int> x, const std::vector<int>& y) { x.insert (x.end(), y.begin(), y.end()); return x; };
     auto mid = [] (const std::vector<int>& v) { return v.size() > 2 ? std::vector<int> (v.begin() + 1, v.end() - 1) : std::vector<int>(); };
-    auto rev = [] (std::vector<int> v) { std::reverse (v.begin(), v.end()); return v; };
     auto one = [n] (const std::vector<int>& v) { return n < 2 ? std::vector<int> { 0 } : v; };
     const int top = n - 1;
     std::vector<int> r;
+    // Diverge: los mismos grupos que Converge (grave-agudo) pero del centro hacia afuera
+    std::vector<int> dv;
+    {
+        std::vector<std::vector<int>> gs;
+        for (int i = 0; i < (n + 1) / 2; ++i)
+        {
+            if (n - 1 - i != i) gs.push_back ({ i, n - 1 - i });
+            else gs.push_back ({ i });
+        }
+        for (auto it = gs.rbegin(); it != gs.rend(); ++it) dv.insert (dv.end(), it->begin(), it->end());
+    }
     switch (st)
     {
         case 0: case 13: case 17: return a;
@@ -63,8 +73,8 @@ inline std::vector<int> pattern (int st, int n)
         case 4: return cat (a, dn);         // Up & Down: repite extremos
         case 5: return cat (dn, a);         // Down & Up
         case 6: return cv;
-        case 7: return rev (cv);
-        case 8: return cat (cv, mid (rev (cv)));
+        case 7: return dv;            // Diverge: 2 3 1 4 (con 4 notas)
+        case 8: return cat (cv, dv);  // Con & Diverge: 1 4 2 3 2 3 1 4
         case 9: for (int i = 0; i < top; ++i) { r.push_back (i); r.push_back (top); } return one (r);
         case 10: for (int i = 0; i < top; ++i) { r.push_back (i); r.push_back (top); }
                  for (int i = top - 2; i > 0; --i) { r.push_back (i); r.push_back (top); } return one (r);
@@ -77,6 +87,14 @@ inline std::vector<int> pattern (int st, int n)
         default: break;
     }
     return a;
+}
+
+// Dibujo del visor (copiado de las capturas de Ableton, 4 notas)
+inline std::vector<int> displayPattern (int st)
+{
+    if (st == 7) return { 2, 1, 3, 0 };
+    if (st == 8) return { 0, 3, 1, 2, 1, 3 };
+    return pattern (st, 4);
 }
 } // namespace ArpData
 
